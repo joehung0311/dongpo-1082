@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1.1.1">
+<link rel="stylesheet" href="css/style.css?v=2.0.0">
 </head>
 <body>
 <div id="app">
@@ -75,6 +75,28 @@
       </div>
     </div>
 
+    <!-- 遊歷（V2） -->
+    <div id="tab-map" class="tab">
+      <div class="panel">
+        <h2>遊歷黃州 <small id="mapCount" class="count"></small></h2>
+        <p class="muted">走訪蘇軾在黃州生活過的地方。每個地點都有史實小箋和一個小互動，有些地點要隨劇情推進才會開放。</p>
+        <div class="map" role="group" aria-label="黃州示意地圖">
+          <svg class="map-bg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,58 C14,56 22,58 32,62 C44,67 54,70 66,72 C78,74 88,80 100,86 L100,100 L0,100 Z" class="river"/>
+            <path d="M0,58 C14,56 22,58 32,62 C44,67 54,70 66,72 C78,74 88,80 100,86" class="bank"/>
+            <path d="M8,30 l6,-9 l6,9 M18,18 l5,-8 l5,8 M70,14 l6,-9 l6,9 M82,22 l5,-7 l5,7" class="hill"/>
+            <rect x="36" y="34" width="28" height="22" rx="2" class="city"/>
+          </svg>
+          <span class="map-label city-label">黃州城</span>
+          <span class="map-label river-label">長　江</span>
+          <span class="map-compass">北↑</span>
+          <div id="mapPins"></div>
+        </div>
+        <p class="tiny">示意圖，位置僅表示大致方位，非實際比例。</p>
+        <div id="placeBox"></div>
+      </div>
+    </div>
+
     <!-- 廚房 -->
     <div id="tab-kitchen" class="tab">
       <div class="panel">
@@ -123,6 +145,9 @@
         <h2>行囊</h2>
         <h3>結局 <small id="endCount"></small></h3>
         <div id="endGrid" class="end-grid"></div>
+        <h3>人物誌 <small id="peopleCount"></small></h3>
+        <p class="muted">透過劇情、遊歷或「問問東坡」結識蘇軾身邊的人。點人物看史實介紹。</p>
+        <div id="peopleGrid" class="people-grid"></div>
         <h3>印章 <small id="sealCount"></small></h3>
         <div id="sealGrid" class="seal-grid"></div>
         <h3>今日東坡籤</h3>
@@ -140,11 +165,12 @@
         <h2>說明</h2>
         <h3>怎麼玩</h3>
         <ul class="list">
-          <li><b>對話</b>：跟著劇情點選回應，你的選擇會改變「知己值」「樂觀值」，走向四種不同結局。</li>
+          <li><b>對話</b>：七章主線（含 V2 新增的〈夜歸臨皋〉〈後赤壁〉），跟著劇情點選回應，你的選擇會改變「知己值」「樂觀值」，走向四種不同結局。</li>
           <li><b>問問東坡</b>：在對話頁下方輸入問題（或點「不知道問什麼？」的推薦問題），系統比對關鍵字，給出事先寫好的回覆。這是額外聊天，不影響劇情數值。</li>
+          <li><b>遊歷</b>：在黃州示意地圖上走訪 9 個地點，讀史實小箋、回答東坡的小問題，還能在安國寺靜坐。</li>
           <li><b>廚房</b>：依〈豬肉頌〉的祕訣燉東坡肉，抓準火候。</li>
-          <li><b>拾句</b>：蘇軾名句填空小測驗。</li>
-          <li><b>行囊</b>：收集結局與印章，每天抽一支東坡籤。</li>
+          <li><b>拾句</b>：30 題蘇軾名句與黃州史實測驗，可複習答錯的題目。</li>
+          <li><b>行囊</b>：結局、人物誌（13 位）、20 枚印章，每天抽一支東坡籤。</li>
         </ul>
         <h3>史實與虛構</h3>
         <p><span class="tag shi">史</span> 引自蘇軾原文，或有史料依據，點開可看出處。</p>
@@ -155,7 +181,8 @@
         <ol id="timeline" class="timeline"></ol>
         <h3>主要參考</h3>
         <ul class="list small">
-          <li>蘇軾詩文：〈前赤壁賦〉〈念奴嬌・赤壁懷古〉〈定風波〉〈寒食雨二首〉〈東坡八首〉〈雪堂記〉〈豬肉頌〉〈臨江仙・夜歸臨皋〉等</li>
+          <li>蘇軾詩文：〈前赤壁賦〉〈後赤壁賦〉〈念奴嬌・赤壁懷古〉〈定風波〉〈寒食雨二首〉〈東坡八首〉〈雪堂記〉〈豬肉頌〉〈臨江仙・夜歸臨皋〉〈卜算子・黃州定慧院寓居作〉〈浣溪沙・遊蘄水清泉寺〉〈黃州安國寺記〉〈方山子傳〉〈記承天寺夜遊〉等</li>
+          <li>蘇軾《東坡志林》、葉夢得《避暑錄話》</li>
           <li>《宋史・蘇軾傳》</li>
           <li>國立故宮博物院《黃州寒食詩帖》典藏資料</li>
         </ul>
@@ -164,6 +191,7 @@
 
     <nav class="tabbar" aria-label="功能選單">
       <button data-tab="chat" class="active"><span>💬</span>對話</button>
+      <button data-tab="map"><span>🗺️</span>遊歷</button>
       <button data-tab="kitchen"><span>🍲</span>廚房</button>
       <button data-tab="quiz"><span>📜</span>拾句</button>
       <button data-tab="bag"><span>🎒</span>行囊</button>
@@ -175,7 +203,7 @@
   <div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
 </div>
 
-<script src="js/data.js?v=1.1.1"></script>
-<script src="js/app.js?v=1.1.1"></script>
+<script src="js/data.js?v=2.0.0"></script>
+<script src="js/app.js?v=2.0.0"></script>
 </body>
 </html>

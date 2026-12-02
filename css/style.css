@@ -124,7 +124,7 @@ input { font-family: inherit; }
 /* ===== 分頁 ===== */
 .tab { display: none; flex: 1; min-height: 0; flex-direction: column; }
 .tab.active { display: flex; }
-#tab-kitchen, #tab-quiz, #tab-bag, #tab-about { overflow-y: auto; }
+#tab-map, #tab-kitchen, #tab-quiz, #tab-bag, #tab-about { overflow-y: auto; }
 .panel { padding: 16px; }
 .panel h2 { margin: 4px 0 6px; font-size: 1.4rem; }
 .panel h3 { margin: 22px 0 10px; font-size: 1.05rem; border-left: 4px solid var(--cinnabar); padding-left: 8px; }
@@ -133,7 +133,7 @@ input { font-family: inherit; }
 .best { color: var(--muted); font-size: .85rem; text-align: center; }
 
 .tabbar {
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   border-top: 1px solid var(--line); background: var(--card);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -371,3 +371,74 @@ details.fact p { font-size: .88rem; line-height: 1.8; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ===== V2：遊歷地圖 ===== */
+.count { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.tiny { font-size: .72rem; color: var(--muted); text-align: right; margin: 4px 0 10px; }
+.map {
+  position: relative; width: 100%; aspect-ratio: 4 / 3.4; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(#efe3c6, #e6d6b2); border: 1.5px solid var(--line); box-shadow: var(--shadow);
+}
+body.night .map { background: linear-gradient(#2d3647, #252d3c); }
+.map-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-bg .river { fill: rgba(79, 128, 140, .35); }
+.map-bg .bank { fill: none; stroke: rgba(63, 117, 101, .55); stroke-width: .5; }
+.map-bg .hill { fill: none; stroke: rgba(94, 84, 74, .45); stroke-width: .6; }
+.map-bg .city { fill: rgba(179, 55, 44, .06); stroke: rgba(179, 55, 44, .35); stroke-width: .4; stroke-dasharray: 1.5 1; }
+.map-label { position: absolute; font-size: .72rem; color: var(--muted); letter-spacing: .2em; pointer-events: none; }
+.city-label { left: 50%; top: 52%; transform: translateX(-50%); color: var(--cinnabar); opacity: .7; }
+.river-label { left: 8%; top: 76%; font-size: .9rem; color: var(--jade); }
+.map-compass { position: absolute; right: 8px; top: 6px; font-size: .7rem; color: var(--muted); }
+.pin {
+  position: absolute; transform: translate(-50%, -50%); border: 0; background: none; padding: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--ink); z-index: 1;
+}
+.pin-ic {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 1.05rem;
+  background: var(--card); border: 2px solid var(--cinnabar); box-shadow: 0 2px 6px rgba(0,0,0,.18); transition: transform .15s;
+}
+.pin-name { font-size: .66rem; font-weight: 700; background: color-mix(in srgb, var(--card) 85%, transparent); padding: 0 4px; border-radius: 4px; white-space: nowrap; }
+.pin:active .pin-ic, .pin.cur .pin-ic { transform: scale(1.15); }
+.pin.cur .pin-ic { background: var(--cinnabar-soft); }
+.pin.done .pin-ic { border-color: var(--jade); }
+.pin.done .pin-ic::after { content: "✓"; position: absolute; margin: -22px -26px 0 0; font-size: .6rem; background: var(--jade); color: #fff; border-radius: 50%; width: 14px; height: 14px; display: grid; place-items: center; }
+.pin.locked .pin-ic { border-color: var(--line); border-style: dashed; filter: grayscale(1); opacity: .75; }
+.pin.locked .pin-name { color: var(--muted); }
+.place-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); animation: rise .3s; }
+.place-card h3 { margin: 0 0 10px; border: 0; padding: 0; }
+.place-card .visited { color: var(--jade); font-weight: 400; font-size: .8rem; }
+.place-card .notecard { border: 1px dashed var(--gold); border-radius: 10px; padding: 9px 12px; font-size: .86rem; line-height: 1.75; }
+.place-card .notecard .src { display: block; color: var(--muted); font-size: .76rem; margin-top: 4px; }
+.place-card .bubble { max-width: 88%; }
+.place-act { margin-top: 6px; }
+.q-mini { font-weight: 600; margin: 10px 0 8px; line-height: 1.6; }
+.breath {
+  width: 70px; height: 70px; margin: 14px auto 8px; border-radius: 50%;
+  background: radial-gradient(circle, var(--jade-soft), transparent 70%); border: 2px solid var(--jade);
+  transform: scale(.7); transition: transform 3s ease-in-out;
+}
+.breath.in { transform: scale(1.25); }
+.breath-label { text-align: center; color: var(--ink-soft); margin-bottom: 10px; min-height: 1.6em; }
+.place-act > .btn { display: block; margin: 0 auto; }
+
+/* ===== V2：人物誌 ===== */
+.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.person {
+  border: 1.5px solid var(--line); background: var(--card); color: var(--ink); border-radius: 12px;
+  padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+}
+.person .p-face {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 900;
+  background: var(--paper-2); border: 2px solid var(--gold); color: var(--ink); margin-bottom: 2px;
+}
+.person b { font-size: .9rem; }
+.person small { font-size: .7rem; color: var(--muted); line-height: 1.3; }
+.person.locked { opacity: .55; }
+.person.locked .p-face { border-style: dashed; border-color: var(--line); color: var(--muted); }
+
+/* ===== V2：拾句進度 ===== */
+.q-bar { height: 8px; border-radius: 4px; background: var(--paper-2); overflow: hidden; margin: 6px 10px 0; }
+.q-bar span { display: block; height: 100%; background: var(--jade); transition: width .5s; }
+
+/* 六個分頁在窄螢幕上縮字 */
+@media (max-width: 360px) { .tabbar button { font-size: .66rem; } .tabbar button span { font-size: 1.05rem; } }

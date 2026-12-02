@@ -33,15 +33,29 @@
       bond: 0, joy: 0, flags: {}, log: [],
       seals: {}, endings: {}, kitchen: false, kitchenSeen: false, seenGuide: false,
       chatCount: 0, spoilers: [], speed: 1,
-      kBest: null, qBest: null, fortuneDay: null, fortuneIdx: null
+      kBest: null, qBest: null, fortuneDay: null, fortuneIdx: null,
+      // V2
+      people: {}, visited: {}, reached: {}, qRight: {}, qWrong: {}
     };
   }
   function load() {
     try {
       const raw = localStorage.getItem(LS_KEY);
-      if (raw) return Object.assign(defaultState(), JSON.parse(raw));
+      if (raw) return migrate(Object.assign(defaultState(), JSON.parse(raw)));
     } catch (e) { /* 無痕模式等情況 */ }
     return defaultState();
+  }
+  // V1 存檔升級：依已取得的印章、結局與目前段落，補上「已讀到的章節」，讓地圖地點正確開放
+  function migrate(st) {
+    const bySeal = { meet: "ch1", farmer: "ch2", rain: "ch4", chibi: "ch5", nightknock: "ch6", crane: "ch7" };
+    Object.keys(bySeal).forEach((k) => { if (st.seals[k]) st.reached[bySeal[k]] = true; });
+    if (Object.keys(st.endings).length) st.reached.END = true;
+    const n = st.node && SCRIPT[st.node];
+    if (n && n.ch) st.reached[n.ch] = true;
+    const order = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7"];
+    const last = Math.max(-1, ...order.map((c, i) => (st.reached[c] ? i : -1)));
+    for (let i = 0; i < last; i++) st.reached[order[i]] = true;
+    return st;
   }
   function save() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* 忽略 */ }
@@ -49,13 +63,25 @@
   let S = load();
 
   /* ---------- Toast / Modal ---------- */
-  let toastTimer = null;
+  // 提示訊息排隊依序顯示，避免同時獲得印章、人物時互相蓋掉
+  const toastQueue = [];
+  let toastBusy = false;
   function toast(msg) {
+    if (toastQueue.length > 4) toastQueue.shift();
+    toastQueue.push(msg);
+    if (!toastBusy) nextToast();
+  }
+  function nextToast() {
     const t = $("#toast");
+    const msg = toastQueue.shift();
+    if (msg == null) { toastBusy = false; return; }
+    toastBusy = true;
     t.textContent = msg;
     t.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+    setTimeout(() => {
+      t.classList.remove("show");
+      setTimeout(nextToast, 250);
+    }, toastQueue.length ? 1600 : 2400);
   }
   // 彈窗：任何關閉方式（按鈕、背景、Esc、開新彈窗）都一定會 resolve，不留下等待狀態
   let modalResolve = null;
@@ -96,6 +122,20 @@
     const s = SEALS.find((x) => x.id === id);
     if (s) toast("🔴 獲得印章「" + s.name + "」");
     renderBag();
+  }
+
+  /* ---------- 人物誌 ---------- */
+  function meet(ids) {
+    [].concat(ids || []).forEach((id) => {
+      if (S.people[id]) return;
+      const p = PEOPLE.find((x) => x.id === id);
+      if (!p) return;
+      S.people[id] = true;
+      save();
+      toast("📜 人物誌新增：" + p.name);
+      document.querySelector('[data-tab="bag"]').classList.add("dot");
+    });
+    if (PEOPLE.every((p) => S.people[p.id])) grantSeal("people");
   }
 
   /* =========================================================
@@ -249,6 +289,7 @@
     if (id === "END") return finishStory(token);
     const n = SCRIPT[id];
     S.node = id;
+    if (n.ch) S.reached[n.ch] = true;
     S.logStart = S.log.length;
     S.snap = { bond: S.bond, joy: S.joy, flags: Object.assign({}, S.flags) };
     save();
@@ -258,6 +299,7 @@
     if (!ok) return;
     if (n.unlock === "kitchen") unlockKitchen();
     if (n.seal) grantSeal(n.seal);
+    if (n.meet) meet(n.meet);
     if (n.choices) showChoices(n, token);
     else if (n.next) runNode(n.next);
   }
@@ -310,6 +352,7 @@
     S.lastEnding = end.id;
     const isNew = !S.endings[end.id];
     S.endings[end.id] = true;
+    S.reached.END = true;
     save();
     renderEndingCard(end, isNew);
     if (ENDINGS.every((e) => S.endings[e.id])) grantSeal("allend");
@@ -428,6 +471,7 @@
         if (!S.spoilers.includes(key)) S.spoilers.push(key);
         if (S.spoilers.length >= 3) grantSeal("spoiler");
       }
+      if (hit.meet) meet(hit.meet);
       return { w: "su", t: pick(hit.r), tag: hit.tag, src: hit.src, kw: true, free: true };
     }
     // 備援回答輪流出現，避免連續兩次一模一樣
@@ -439,6 +483,10 @@
   }
 
   async function handleAsk(text, gen) {
+    if (gen !== askGen) return;
+    // 連續發問時，先讓上一則回覆停留一下再換下一題，避免剛出現就被擠出畫面
+    const wait = readUntil - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, 2500)));
     if (gen !== askGen) return;
     addMsg({ w: "me", t: text, free: true }, true);
     S.chatCount++;
@@ -747,18 +795,42 @@
      詩詞拾句
      ========================================================= */
   let Q = null;
+  function qIndex(item) { return QUIZ.indexOf(item); }
+  function wrongList() { return QUIZ.filter((q, i) => S.qWrong[i] && !S.qRight[i]); }
   function quizIntro() {
     const box = $("#quizBox");
     box.innerHTML = "";
     const card = el("div", "q-card center");
+    const got = QUIZ.filter((q, i) => S.qRight[i]).length;
     card.appendChild(el("p", null, "題庫共 " + QUIZ.length + " 題，有黃州時期的作品，也有東坡一生其他名句。"));
+    const bar = el("div", "q-bar");
+    const fill = el("span");
+    fill.style.width = Math.round(got / QUIZ.length * 100) + "%";
+    bar.appendChild(fill);
+    card.appendChild(bar);
+    card.appendChild(el("p", "muted", "已答對過 " + got + " / " + QUIZ.length + " 題"));
     const b = el("button", "btn primary big", "開始一輪");
-    b.onclick = quizStart;
+    b.onclick = () => quizStart(false);
     card.appendChild(b);
+    const wl = wrongList();
+    if (wl.length) {
+      const r = el("button", "btn ghost", "複習答錯的題目（" + wl.length + "）");
+      r.style.marginTop = "10px";
+      r.onclick = () => quizStart(true);
+      card.appendChild(el("div")).appendChild(r);
+    }
     box.appendChild(card);
   }
-  function quizStart() {
-    Q = { list: shuffle(QUIZ).slice(0, 5), i: 0, score: 0 };
+  function quizStart(review) {
+    // 一般模式優先出「還沒答對過」的題目，讓玩家逐步收集全部 30 題
+    let list;
+    if (review) list = shuffle(wrongList()).slice(0, 5);
+    else {
+      const fresh = shuffle(QUIZ.filter((q, i) => !S.qRight[i]));
+      list = fresh.concat(shuffle(QUIZ.filter((q, i) => S.qRight[i]))).slice(0, 5);
+      list = shuffle(list);
+    }
+    Q = { list, i: 0, score: 0, review: !!review };
     renderQ();
   }
   function renderQ() {
@@ -767,7 +839,7 @@
     const item = Q.list[Q.i];
     const card = el("div", "q-card");
     const prog = el("div", "q-progress");
-    prog.append(el("span", null, "第 " + (Q.i + 1) + " / " + Q.list.length + " 題"), el("span", null, "答對 " + Q.score));
+    prog.append(el("span", null, (Q.review ? "複習・" : "") + "第 " + (Q.i + 1) + " / " + Q.list.length + " 題"), el("span", null, "答對 " + Q.score));
     card.appendChild(prog);
     card.appendChild(el("div", "q-text", item.q));
     const opts = el("div", "q-opts");
@@ -779,7 +851,10 @@
       b.onclick = () => {
         btns.forEach((x) => { x.disabled = true; });
         const right = o.idx === item.a;
-        if (right) Q.score++;
+        const qi = qIndex(item);
+        if (right) { Q.score++; S.qRight[qi] = true; } else S.qWrong[qi] = true;
+        save();
+        if (QUIZ.every((q, i) => S.qRight[i])) grantSeal("quizall");
         btns.forEach((x, k) => { if (order[k].idx === item.a) x.classList.add("right"); });
         if (!right) b.classList.add("wrong");
         const ex = el("div", "q-explain");
@@ -802,19 +877,199 @@
     const box = $("#quizBox");
     box.innerHTML = "";
     const card = el("div", "q-card center");
-    card.appendChild(el("div", "score-big", ""));
-    const s = Q.score;
-    card.appendChild(el("h3", null, "答對 " + s + " / 5"));
+    const s = Q.score, n = Q.list.length;
+    card.appendChild(el("h3", null, (Q.review ? "複習完成：" : "") + "答對 " + s + " / " + n));
     const words = ["蘇軾：「沒關係，我當年也背得很辛苦。」", "蘇軾：「有進步的空間，好事。」", "蘇軾：「還不錯，再來一輪？」",
       "蘇軾：「不錯不錯！」", "蘇軾：「差一點就全對了，可惜可惜！」", "蘇軾：「小友莫非是我肚子裡的蛔蟲？」"];
-    card.appendChild(el("p", null, words[s]));
+    card.appendChild(el("p", null, words[Math.round(s / n * 5)]));
+    const got = QUIZ.filter((q, i) => S.qRight[i]).length;
+    card.appendChild(el("p", "muted", "題庫進度：已答對過 " + got + " / " + QUIZ.length + " 題"));
+    const row = el("div", "row");
+    row.style.justifyContent = "center";
     const b = el("button", "btn primary", "再來一輪");
-    b.onclick = quizStart;
-    card.appendChild(b);
+    b.onclick = () => quizStart(false);
+    const back = el("button", "btn ghost", "回到題庫");
+    back.onclick = quizIntro;
+    row.append(b, back);
+    card.appendChild(row);
     box.appendChild(card);
-    if (S.qBest == null || s > S.qBest) { S.qBest = s; save(); }
-    $("#qBest").textContent = S.qBest + " / 5";
-    if (s === 5) grantSeal("scholar");
+    if (!Q.review) {
+      if (S.qBest == null || s > S.qBest) { S.qBest = s; save(); }
+      $("#qBest").textContent = S.qBest + " / 5";
+      if (s === 5) grantSeal("scholar");
+    }
+  }
+
+  /* =========================================================
+     遊歷・黃州地圖（V2）
+     ========================================================= */
+  let curPlace = null;
+  const NEED_LABEL = { ch2: "第二章", ch4: "第四章", ch5: "第五章", END: "任一結局" };
+  function placeOpen(p) { return !p.need || !!S.reached[p.need]; }
+
+  function renderMap() {
+    const pins = $("#mapPins");
+    if (!pins) return;
+    pins.innerHTML = "";
+    PLACES.forEach((p) => {
+      const open = placeOpen(p);
+      const b = el("button", "pin" + (open ? "" : " locked") + (S.visited[p.id] ? " done" : "") + (curPlace === p.id ? " cur" : ""));
+      b.type = "button";
+      b.style.left = p.x + "%";
+      b.style.top = p.y + "%";
+      b.setAttribute("aria-label", p.name + (open ? (S.visited[p.id] ? "（已遊歷）" : "") : "（未開放）"));
+      b.appendChild(el("span", "pin-ic", open ? p.icon : "🔒"));
+      b.appendChild(el("span", "pin-name", p.name));
+      b.onclick = () => showPlace(p.id);
+      pins.appendChild(b);
+    });
+    const n = PLACES.filter((p) => S.visited[p.id]).length;
+    $("#mapCount").textContent = n + " / " + PLACES.length;
+    if (!curPlace) {
+      $("#placeBox").innerHTML = "";
+      $("#placeBox").appendChild(el("p", "muted center", "點地圖上的地點開始遊歷。🔒 的地點要隨劇情推進才會開放。"));
+    }
+  }
+
+  function showPlace(id) {
+    meditateStop();
+    const p = PLACES.find((x) => x.id === id);
+    curPlace = id;
+    renderMap();
+    const box = $("#placeBox");
+    box.innerHTML = "";
+    const card = el("div", "place-card");
+    const h = el("h3", null, p.icon + " " + p.name);
+    if (S.visited[p.id]) h.appendChild(el("small", "visited", "　已遊歷"));
+    card.appendChild(h);
+    if (!placeOpen(p)) {
+      card.appendChild(el("p", "muted", "這裡還沒開放。完成" + (NEED_LABEL[p.need] || p.need) + "後再來吧。"));
+      box.appendChild(card);
+      return;
+    }
+    const fact = el("div", "notecard");
+    fact.appendChild(el("span", "tag note", "箋"));
+    fact.appendChild(document.createTextNode(p.fact));
+    fact.appendChild(el("span", "src", "出處：" + p.src));
+    card.appendChild(fact);
+    const say = el("div", "msg su");
+    say.appendChild(el("span", "avatar", "軾"));
+    const bub = el("div", "bubble");
+    bub.appendChild(el("span", "tag chuang", "創"));
+    bub.appendChild(document.createTextNode(p.su));
+    say.appendChild(bub);
+    card.appendChild(say);
+    const act = el("div", "place-act");
+    card.appendChild(act);
+    if (p.type === "meditate") renderMeditate(p, act);
+    else renderPlaceQ(p, act);
+    box.appendChild(card);
+    box.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function visit(p) {
+    if (S.visited[p.id]) return;
+    S.visited[p.id] = true;
+    save();
+    toast("🗺️ 遊歷：" + p.name);
+    if (p.meet) meet(p.meet);
+    if (PLACES.every((x) => S.visited[x.id])) grantSeal("traveler");
+    renderMap();
+  }
+
+  function renderPlaceQ(p, box) {
+    box.appendChild(el("p", "q-mini", "❓ " + p.q.t));
+    const opts = el("div", "q-opts");
+    const order = shuffle(p.q.o);
+    const btns = [];
+    order.forEach((o) => {
+      const b = el("button", "q-opt", o[0]);
+      b.type = "button";
+      b.onclick = () => {
+        btns.forEach((x) => { x.disabled = true; });
+        btns.forEach((x, k) => { if (order[k][2]) x.classList.add("right"); });
+        if (!o[2]) b.classList.add("wrong");
+        const r = el("div", "msg su");
+        r.appendChild(el("span", "avatar", "軾"));
+        const bb = el("div", "bubble");
+        bb.appendChild(el("span", "tag chuang", "創"));
+        bb.appendChild(document.createTextNode(o[1]));
+        r.appendChild(bb);
+        box.appendChild(r);
+        visit(p);
+      };
+      btns.push(b);
+      opts.appendChild(b);
+    });
+    box.appendChild(opts);
+  }
+
+  // 安國寺：跟著呼吸默坐三回（約 18 秒），離開分頁即中止
+  let medTimer = null;
+  function meditateStop() {
+    if (medTimer) { clearInterval(medTimer); medTimer = null; }
+  }
+  function renderMeditate(p, box) {
+    const circle = el("div", "breath");
+    const label = el("div", "breath-label", "準備好了就開始");
+    const b = el("button", "btn primary", S.visited[p.id] ? "再坐一回" : "開始默坐");
+    b.type = "button";
+    box.append(circle, label, b);
+    b.onclick = () => {
+      b.disabled = true;
+      let t = 0; // 單位：0.5 秒；每回 吸 3 秒＋吐 3 秒，共 3 回
+      const total = 36;
+      meditateStop();
+      const tick = () => {
+        const phase = Math.floor(t / 6) % 2; // 0 吸 1 吐
+        const round = Math.floor(t / 12) + 1;
+        circle.classList.toggle("in", phase === 0);
+        label.textContent = (phase === 0 ? "吸氣……" : "吐氣……") + "　第 " + round + " / 3 回";
+        t++;
+        if (t > total) {
+          meditateStop();
+          circle.classList.remove("in");
+          label.textContent = "心靜下來，江聲就聽得見了。";
+          b.disabled = false;
+          b.textContent = "再坐一回";
+          grantSeal("meditate");
+          visit(p);
+        }
+      };
+      tick();
+      medTimer = setInterval(tick, 500);
+    };
+  }
+
+  /* ---------- 人物誌 ---------- */
+  function renderPeople() {
+    const g = $("#peopleGrid");
+    if (!g) return;
+    g.innerHTML = "";
+    PEOPLE.forEach((p) => {
+      const got = !!S.people[p.id];
+      const b = el("button", "person" + (got ? "" : " locked"));
+      b.type = "button";
+      b.appendChild(el("span", "p-face", got ? p.name.slice(-1) : "？"));
+      b.appendChild(el("b", null, got ? p.name : "？？？"));
+      b.appendChild(el("small", null, got ? p.rel : "未結識"));
+      b.onclick = () => {
+        if (!got) { toast("結識方式：" + p.hint); return; }
+        const body = [];
+        body.push(el("p", "muted", [p.zi, p.rel].filter(Boolean).join("・")));
+        const d = el("p");
+        d.appendChild(el("span", "tag shi", "史"));
+        d.appendChild(document.createTextNode(p.desc));
+        body.push(d);
+        const l = el("p");
+        l.appendChild(el("span", "tag chuang", "創"));
+        l.appendChild(document.createTextNode("東坡說：「" + p.line + "」"));
+        body.push(l);
+        modal(p.name, body, [{ t: "關閉", v: null }]);
+      };
+      g.appendChild(b);
+    });
+    $("#peopleCount").textContent = PEOPLE.filter((p) => S.people[p.id]).length + " / " + PEOPLE.length;
   }
 
   /* =========================================================
@@ -846,6 +1101,7 @@
     });
     $("#sealCount").textContent = Object.keys(S.seals).filter((k) => S.seals[k]).length + " / " + SEALS.length;
     renderFortune();
+    renderPeople();
   }
 
   function renderFortune(anim) {
@@ -904,6 +1160,8 @@
     cancelAsks();
     hideTyping();
     kitchenStopTimers();
+    meditateStop();
+    curPlace = null;
     try { localStorage.removeItem(LS_KEY); } catch (e) { /* 忽略 */ }
     S = defaultState();
     logEl.innerHTML = "";
@@ -916,6 +1174,8 @@
     renderSpeed();
     renderKitchenLock();
     renderBag();
+    renderMap();
+    quizIntro();
     setNight(false);
     showSplash();
     toast("紀錄已清除");
@@ -930,7 +1190,9 @@
     $("#meters").style.visibility = name === "chat" ? "visible" : "hidden";
     if (name !== "kitchen") kitchenPause("tab");
     if (name === "kitchen" && S.kitchen && !S.kitchenSeen) { S.kitchenSeen = true; save(); renderKitchenLock(); }
-    if (name === "bag") renderBag();
+    if (name === "bag") { renderBag(); document.querySelector('[data-tab="bag"]').classList.remove("dot"); }
+    if (name === "map") renderMap(); else meditateStop();
+    if (name === "quiz" && (!Q || Q.i >= Q.list.length)) quizIntro();
     if (name === "chat") {
       document.querySelector('[data-tab="chat"]').classList.remove("dot");
       scrollDown();
@@ -988,6 +1250,7 @@
     if (S.qBest != null) $("#qBest").textContent = S.qBest + " / 5";
     quizIntro();
     renderSuggest();
+    renderMap();
     renderBag();
     fitViewport();
     showSplash();

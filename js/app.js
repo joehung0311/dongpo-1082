@@ -1172,6 +1172,7 @@
     $("#qBest").textContent = "—";
     updateMeters();
     renderSpeed();
+    renderInstall();
     renderKitchenLock();
     renderBag();
     renderMap();
@@ -1232,6 +1233,52 @@
       setTimeout(() => toast("「明月幾時有？把酒問青天。」——東坡在九百年前也看著同一個月亮。"), 1200);
     }
   };
+
+  /* ---------- 安裝成 App（PWA） ---------- */
+  const isStandalone = () =>
+    (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  const ua = navigator.userAgent || "";
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  let installEvt = null;
+
+  function installHelp() {
+    const steps = isIOS
+      ? ["用 Safari 開啟本頁", "點下方的「分享」按鈕（方框加向上箭頭）", "選「加入主畫面」，再按「新增」"]
+      : ["用 Chrome 開啟本頁", "點右上角「⋮」選單", "選「安裝應用程式」或「加到主畫面」"];
+    const ol = el("ol", "install-steps");
+    steps.forEach((t) => ol.appendChild(el("li", null, t)));
+    modal("安裝到手機", ["裝好後會出現在手機桌面，全螢幕開啟，沒有網路也能玩；進度一樣存在這支手機裡。", ol],
+      [{ t: "知道了", v: null, cls: "primary" }]);
+  }
+  function renderInstall() {
+    // 已經是 App 模式就不顯示；Android 等到瀏覽器允許安裝，iOS 則顯示教學
+    $("#btnInstall").hidden = isStandalone() || !(installEvt || isIOS);
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installEvt = e;
+    renderInstall();
+  });
+  window.addEventListener("appinstalled", () => {
+    installEvt = null;
+    renderInstall();
+    toast("已安裝！之後可以從手機桌面直接開啟。");
+  });
+  $("#btnInstall").onclick = async () => {
+    if (!installEvt) { installHelp(); return; }
+    const evt = installEvt;
+    installEvt = null;
+    try { await evt.prompt(); await evt.userChoice; } catch (e) { /* 使用者關閉 */ }
+    renderInstall();
+  };
+  const howBtn = $("#btnInstallHow");
+  if (howBtn) howBtn.onclick = installHelp;
+
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("離線快取未啟用", e));
+    });
+  }
 
   /* ---------- 初始化 ---------- */
   function init() {

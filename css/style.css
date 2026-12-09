@@ -442,3 +442,12 @@ body.night .map { background: linear-gradient(#2d3647, #252d3c); }
 
 /* 六個分頁在窄螢幕上縮字 */
 @media (max-width: 360px) { .tabbar button { font-size: .66rem; } .tabbar button span { font-size: 1.05rem; } }
+
+/* ===== 安裝成 App（PWA） ===== */
+.btn.install { margin-top: 2px; font-size: .9rem; }
+.install-card {
+  border: 1px dashed var(--cinnabar); border-radius: 12px; padding: 12px 14px; margin: 8px 0 14px;
+  background: rgba(179, 55, 44, .05);
+}
+.install-card p { margin: 4px 0 8px; font-size: .9rem; }
+.install-steps { margin: 6px 0 0; padding-left: 1.4em; text-align: left; line-height: 1.8; }

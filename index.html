@@ -6,11 +6,17 @@
 <title>東坡穿越記・黃州一〇八二</title>
 <meta name="description" content="穿越回北宋元豐五年的黃州，和蘇軾聊天、淋雨、燉東坡肉、夜遊赤壁。預寫劇本互動遊戲，史實與虛構清楚標示。">
 <meta name="theme-color" content="#f3ead6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="東坡穿越記">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='10' fill='%23b3372c'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23f3ead6' font-family='serif'%3E軾%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2.0.0">
+<link rel="stylesheet" href="css/style.css?v=2.1.0">
 </head>
 <body>
 <div id="app">
@@ -24,6 +30,7 @@
       <p class="lead">一卷《寒食帖》的墨跡暈開，<br>你醒來時，身在九百多年前的長江邊。</p>
       <button id="btnStart" class="btn primary big">穿越黃州</button>
       <button id="btnContinue" class="btn ghost" hidden>繼續上次的旅程</button>
+      <button id="btnInstall" class="btn ghost install" hidden>📲 安裝到手機</button>
       <p class="disclaimer">本遊戲由 Claude Code 協助開發；遊玩過程不串接生成式 AI，人物對話採用預寫劇本與關鍵字回覆。<br>訊息標「史」者有原文或史料依據，標「創」者為虛構創作。</p>
     </div>
   </section>
@@ -163,6 +170,11 @@
     <div id="tab-about" class="tab">
       <div class="panel">
         <h2>說明</h2>
+        <div class="install-card">
+          <b>📲 安裝成 App</b>
+          <p>加到手機桌面後全螢幕開啟、沒有網路也能玩。免下載商店、免費。</p>
+          <button id="btnInstallHow" class="btn ghost" type="button">怎麼安裝？</button>
+        </div>
         <h3>怎麼玩</h3>
         <ul class="list">
           <li><b>對話</b>：七章主線（含 V2 新增的〈夜歸臨皋〉〈後赤壁〉），跟著劇情點選回應，你的選擇會改變「知己值」「樂觀值」，走向四種不同結局。</li>
@@ -203,7 +215,7 @@
   <div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
 </div>
 
-<script src="js/data.js?v=2.0.0"></script>
-<script src="js/app.js?v=2.0.0"></script>
+<script src="js/data.js?v=2.1.0"></script>
+<script src="js/app.js?v=2.1.0"></script>
 </body>
 </html>

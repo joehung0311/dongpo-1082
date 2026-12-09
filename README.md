@@ -10,6 +10,15 @@
 
 GitHub Pages：<https://joehung0311.github.io/dongpo-1082/>
 
+## 安裝成 App
+
+這是一個 PWA（可安裝的網頁 App），不用上架商店：
+
+- **Android（Chrome）**：開啟網址 → 首頁的「📲 安裝到手機」，或右上角「⋮」→「安裝應用程式」。
+- **iPhone／iPad（Safari）**：開啟網址 → 下方「分享」→「加入主畫面」。
+
+裝好後從桌面全螢幕開啟；第一次開過之後，沒有網路也能玩。進度存在該裝置的瀏覽器裡。
+
 ## 功能
 
 | 功能 | 說明 |
@@ -42,6 +51,9 @@ GitHub Pages：<https://joehung0311.github.io/dongpo-1082/>
 
 ```
 index.html      頁面結構
+manifest.webmanifest  App 名稱、圖示、全螢幕設定
+sw.js           離線快取（Service Worker）
+icons/          App 圖示（192、512、maskable、Apple）
 css/style.css   視覺樣式（宣紙米色＋朱砂紅；赤壁章節切換夜間配色）
 js/data.js      劇本、結局、印章、關鍵字庫、題庫、籤詩、地點、人物、生平表
 js/app.js       對話引擎、遊歷地圖、廚房、拾句、行囊等所有互動邏輯
@@ -56,6 +68,13 @@ npx http-server -p 8080
 ```
 
 ## 版本紀錄
+
+### V2.1（安裝成 App）
+
+- 加入 Web App Manifest 與朱砂印章風格的 App 圖示（含 Android 自適應圖示、iOS 主畫面圖示）。
+- Service Worker 離線快取：整個遊戲與字型在第一次開啟後存在手機上，離線也能玩；有網路時自動取得新版。
+- 首頁「📲 安裝到手機」按鈕（Android 直接跳出安裝視窗，iOS 顯示加入主畫面教學）；說明頁新增安裝教學。已用 App 模式開啟時不顯示按鈕。
+- 改版時需同步更新 `sw.js` 的 `VERSION` 與 `index.html` 的 `?v=`。
 
 ### V2.0（內容擴充）
 
@@ -81,6 +100,9 @@ npx http-server -p 8080
 - 更新 AI 透明聲明。
 
 ## 測試紀錄
+
+V2.1：在 Chromium 確認 manifest 可讀取、Service Worker 啟用並快取 10 個檔案；**關掉本機伺服器後重新整理仍可開啟並開始遊戲**，字型也從快取載入。安裝教學視窗顯示正常。**尚未在實體 Android／iPhone 上實際安裝測試。**
+
 
 V2.0：在 Chromium（內建瀏覽器）以腳本＋實際點擊測試，尺寸 375×812、375×667、375×420（模擬鍵盤）、320×568、812×375、桌面。**未在實體手機、Firefox、Safari／WebKit 上測試。**
 
